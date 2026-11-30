@@ -200,6 +200,7 @@ function miniMap(p = [], s = []) {
 function thumb(id) {
   const it = getItem(id); if (!it) return '';
   if (it.type === 'pdf') { const u = photo(it.imgs[0]); return u ? `<div class="thumb"><img src="${u}" alt="" loading="lazy"></div>` : `<div class="thumb pelvis" aria-hidden="true">${PELVIS_ICON}</div>`; }
+  if (it.imgs && photo(it.imgs[0])) return `<div class="thumb"><img src="${photo(it.imgs[0])}" alt="" loading="lazy"></div>`;
   if (it.type === 'warm') return `<div class="thumb">${miniMap(it.mus || EX.stepper.p, [])}</div>`;
   return `<div class="thumb">${miniMap(it.p, it.s)}</div>`;
 }
@@ -793,6 +794,13 @@ function swipeToClose(w) {
 function closeSheet() { const s = $('#sheet'); if (s) s.remove(); document.body.style.overflow = ''; }
 const sheetTop = (title, extra = '') => `<div class="grab"></div><div class="sheet-top"><h2>${title}</h2><div class="row">${extra}<button class="icon-btn" data-act="close" aria-label="Закрыть">✕</button></div></div>`;
 
+function photosBlock(it) {
+  if (!it.imgs) return '';
+  if (!photo(it.imgs[0])) return it.video ? '' : `<section class="card flat"><p class="small">У этого упражнения есть фото — они лежат в приватном репозитории forma-media.</p><button class="btn line sm" data-act="settings">Загрузить фото</button></section>`;
+  const caps = it.imgCaps || (it.imgs.length === 2 ? ['Начало', 'Конец'] : it.imgs.map((_, i) => 'Шаг ' + (i + 1)));
+  const fx = it.imgs[0].startsWith('fx_');
+  return `<div class="photos nat${it.imgs.length === 3 ? ' three' : ''}">${it.imgs.map((f, i) => `<figure><img src="${photo(f)}" alt="${esc(it.name)}: ${esc(caps[i])}" loading="lazy"><figcaption>${esc(caps[i])}</figcaption></figure>`).join('')}</div>${it.imgNote || fx ? `<p class="small muted">${it.imgNote ? esc(it.imgNote) + ' ' : ''}${fx ? 'Фото: Free Exercise DB (общественное достояние).' : ''}</p>` : ''}`;
+}
 function videoBlock(it) {
   if (!it.video) return '';
   const u = photo(it.video);
@@ -812,7 +820,7 @@ function exSheet(id) {
       <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p><h3>На что обратить внимание</h3><p class="muted">${esc(it.attention)}</p></section>
       <p class="small muted">Из твоего гида «Таз в движении». Боль в пояснице, крестце, паху, колене или запястье — повод остановиться.</p>`;
   } else if (it.type === 'warm') {
-    html += `<span class="tag hot" style="align-self:flex-start">${it.ref ? 'Разминка' : it.grp === 'abs' ? 'Заминка · пресс' : 'Заминка'} · ${esc(it.dose)}</span>${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
+    html += `<span class="tag hot" style="align-self:flex-start">${it.ref ? 'Разминка' : it.grp === 'abs' ? 'Заминка · пресс' : 'Заминка'} · ${esc(it.dose)}</span>${photosBlock(it)}${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
       ${videoBlock(it)}
       <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p></section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
   } else {
@@ -820,6 +828,7 @@ function exSheet(id) {
     const sgK = Object.keys(PLAN).find(k => PLAN[k].main.some(m => m[0] === id));
     const sg = sgK ? suggest(id, sgK) : null; const h = exHistory(id).filter(x => !sgK || x.day === sgK);
     html += `<div class="row wrap"><span class="tag">${esc(it.equip)}</span>${days.map(d => `<span class="tag hot">${d}</span>`).join('')}${it.perSide ? '<span class="tag">на каждую сторону</span>' : ''}</div>
+      ${photosBlock(it)}
       <div class="mapwrap">${bodyMap(it.p, it.s)}<div class="legend"><b class="small">Какие мышцы работают</b>${it.p.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}${it.s.map(m => `<span class="muted"><i class="k" style="background:var(--warm)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>
       ${WEIGHTED(it.kind) ? `<section class="card"><h3>Мой рабочий вес</h3><div class="wlist">${wRow(id, null)}</div></section>` : ''}
       <section class="card"><h3>Моя заметка</h3><input class="inp exnote" data-note="${id}" value="${esc((S.notes || {})[id] || '')}" placeholder="Сиденье, хват, ощущения…" aria-label="Заметка к упражнению"></section>
@@ -1180,7 +1189,8 @@ function restSheet() {
 
 // ---------- профиль и синхронизация ----------
 // ---------- профиль, фото, синхронизация, резервная копия ----------
-const PHOTO_TOTAL = PDFX.reduce((a, p) => a + p.imgs.length, 0);
+const EXTRA_IMGS = [...new Set(Object.values(EX).concat(WARM).flatMap(x => x.imgs || []).filter(f => !PDFX.some(p => p.imgs.includes(f))))];
+const PHOTO_TOTAL = PDFX.reduce((a, p) => a + p.imgs.length, 0) + EXTRA_IMGS.length;
 function settingsSheet() {
   const P = S.profile; const nPh = Object.keys(PHOTOS).length;
   openSheet(sheetTop('Настройки') + googleCard() + `
@@ -1193,7 +1203,7 @@ function settingsSheet() {
     <section class="card"><div class="row between"><h3>Apple Health и Yazio</h3><span class="src"><span class="dot ${Object.keys(S.health).length ? '' : 'off'}"></span>${S.settings.lastSync ? 'синхр. ' + fdate(S.settings.lastSync) : 'не подключено'}</span></div>
       <p class="small muted">Тренировки из Apple Watch и «Фитнеса», вес и питание из Yazio приходят через Apple Health быстрой командой «forma sync».</p>
       <button class="btn line sm" data-act="sync">Синхронизация и настройка команды</button></section>
-    <section class="card"><div class="row between"><h3>Фото упражнений из гида</h3><span class="tag ${nPh >= PHOTO_TOTAL ? 'good' : ''}">${nPh} из ${PHOTO_TOTAL}</span></div>
+    <section class="card"><div class="row between"><h3>Фото и видео упражнений</h3><span class="tag ${nPh >= PHOTO_TOTAL ? 'good' : ''}">${nPh} из ${PHOTO_TOTAL}</span></div>
       <p class="small muted">Фото лежат в приватном репозитории. Вставь ключ доступа GitHub (только чтение) — фото скачаются и останутся только на этом телефоне. Сам ключ не сохраняется.</p>
       <label class="f">Репозиторий<input class="inp" id="ph-repo" value="${esc(S.settings.mediaRepo || 'forma-ua/forma-media')}" autocapitalize="off" autocomplete="off"></label>
       <label class="f">Ключ доступа (fine-grained token)<input class="inp" id="ph-tok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off"></label>
@@ -1324,7 +1334,7 @@ async function loadPhotos() {
   const st = $('#ph-status');
   if (!tok) { st.textContent = 'Вставь ключ доступа — без него приватный репозиторий не откроется.'; return; }
   S.settings.mediaRepo = repo; save();
-  const files = PDFX.flatMap(p => p.imgs).concat([...new Set(Object.values(EX).concat(WARM).map(x => x.video).filter(Boolean))]); let done = 0, fail = null;
+  const files = PDFX.flatMap(p => p.imgs).concat(EXTRA_IMGS, [...new Set(Object.values(EX).concat(WARM).map(x => x.video).filter(Boolean))]); let done = 0, fail = null;
   let db; try { db = await idb(); } catch (e) { st.textContent = 'Браузер не дал сохранить фото. Выключи частный режим и попробуй ещё раз.'; return; }
   const get = async fn => {
     if (PHOTOS[fn]) { done++; return; }
