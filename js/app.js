@@ -1190,9 +1190,9 @@ function restSheet() {
 // ---------- профиль и синхронизация ----------
 // ---------- профиль, фото, синхронизация, резервная копия ----------
 const EXTRA_IMGS = [...new Set(Object.values(EX).concat(WARM).flatMap(x => x.imgs || []).filter(f => !PDFX.some(p => p.imgs.includes(f))))];
-const PHOTO_TOTAL = PDFX.reduce((a, p) => a + p.imgs.length, 0) + EXTRA_IMGS.length;
+const PHOTO_TOTAL = mediaFiles().length;
 function settingsSheet() {
-  const P = S.profile; const nPh = Object.keys(PHOTOS).length;
+  const P = S.profile; const nPh = mediaFiles().filter(f => PHOTOS[f]).length;
   openSheet(sheetTop('Настройки') + googleCard() + `
     ${S.sample ? `<section class="note"><b>Сейчас показан пример данных</b> — это не твои цифры. <button class="btn sm" data-act="clear" style="margin-top:8px">Удалить пример и начать с нуля</button></section>` : ''}
     <form class="card" id="fp"><h3>Профиль</h3>
@@ -1204,9 +1204,9 @@ function settingsSheet() {
       <p class="small muted">Тренировки из Apple Watch и «Фитнеса», вес и питание из Yazio приходят через Apple Health быстрой командой «forma sync».</p>
       <button class="btn line sm" data-act="sync">Синхронизация и настройка команды</button></section>
     <section class="card"><div class="row between"><h3>Фото и видео упражнений</h3><span class="tag ${nPh >= PHOTO_TOTAL ? 'good' : ''}">${nPh} из ${PHOTO_TOTAL}</span></div>
-      <p class="small muted">Фото лежат в приватном репозитории. Вставь ключ доступа GitHub (только чтение) — фото скачаются и останутся только на этом телефоне. Сам ключ не сохраняется.</p>
+      <p class="small muted">${ghTok() ? (S.settings.photoAutoFail ? 'Ключ синхронизации пока не открывает репозиторий с фото — добавь в него forma-media (Contents: Read) или вставь отдельный ключ ниже.' : 'Ключ вставлять не нужно: новые фото и видео скачиваются сами ключом синхронизации, когда открываешь приложение.') : 'Фото лежат в приватном репозитории. Вставь ключ доступа GitHub (только чтение) — фото скачаются и останутся только на этом телефоне. Сам ключ не сохраняется.'}</p>
       <label class="f">Репозиторий<input class="inp" id="ph-repo" value="${esc(S.settings.mediaRepo || 'forma-ua/forma-media')}" autocapitalize="off" autocomplete="off"></label>
-      <label class="f">Ключ доступа (fine-grained token)<input class="inp" id="ph-tok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off"></label>
+      <label class="f">Ключ доступа (fine-grained token)<input class="inp" id="ph-tok" type="password" placeholder="${ghTok() ? 'не обязательно' : 'github_pat_…'}" autocapitalize="off" autocomplete="off"></label>
       <div class="row wrap"><button class="btn sm" data-act="photos">Скачать фото</button>${nPh ? '<button class="btn ghost sm" data-act="photosdel">Удалить с устройства</button>' : ''}</div>
       <p class="small" id="ph-status" role="status"></p></section>
     <section class="card"><h3>Резервная копия</h3><p class="small muted">Все тренировки и веса хранятся только на этом устройстве. Сохраняй копию раз в пару недель — в «Файлы» или iCloud.</p>
@@ -1329,25 +1329,43 @@ async function initPhotos() {
   } catch (e) {}
 }
 const photo = fn => PHOTOS[fn] || null;
-async function loadPhotos() {
-  const tok = $('#ph-tok').value.trim(), repo = $('#ph-repo').value.trim().replace(/^https:\/\/github.com\//, '');
-  const st = $('#ph-status');
-  if (!tok) { st.textContent = 'Вставь ключ доступа — без него приватный репозиторий не откроется.'; return; }
-  S.settings.mediaRepo = repo; save();
-  const files = PDFX.flatMap(p => p.imgs).concat(EXTRA_IMGS, [...new Set(Object.values(EX).concat(WARM).map(x => x.video).filter(Boolean))]); let done = 0, fail = null;
-  let db; try { db = await idb(); } catch (e) { st.textContent = 'Браузер не дал сохранить фото. Выключи частный режим и попробуй ещё раз.'; return; }
+function mediaFiles() { return PDFX.flatMap(p => p.imgs).concat(EXTRA_IMGS, [...new Set(Object.values(EX).concat(WARM).map(x => x.video).filter(Boolean))]); }
+async function fetchMedia(tok, repo, prog) {
+  const files = mediaFiles(); let done = 0, got = 0, fail = null;
+  const db = await idb();
   const get = async fn => {
     if (PHOTOS[fn]) { done++; return; }
     const r = await fetch(`https://api.github.com/repos/${repo}/contents/${fn.endsWith('.mp4') ? 'video' : 'img'}/${fn}`, {headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28'}});
     if (!r.ok) { fail = r.status; return; }
     const b = await r.blob();
     await new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(b, fn); tx.oncomplete = res; tx.onerror = res; });
-    PHOTOS[fn] = URL.createObjectURL(b); done++; st.textContent = `Скачано ${done} из ${files.length}…`;
+    PHOTOS[fn] = URL.createObjectURL(b); done++; got++; prog && prog(done, files.length);
   };
-  st.textContent = 'Скачиваю…';
   for (let i = 0; i < files.length && !fail; i += 6) await Promise.all(files.slice(i, i + 6).map(f => get(f).catch(() => { fail = fail || 'net'; })));
-  if (fail) st.textContent = fail === 401 ? 'Ключ не подошёл. Проверь, что скопировала его целиком и он не истёк.' : fail === 404 ? 'Не нашла файлы. Проверь название репозитория и что ключ открывает доступ к нему (Contents: Read).' : fail === 403 ? 'GitHub отказал в доступе. Если репозиторий в организации, одобри ключ в настройках организации.' : 'Нет связи с GitHub. Попробуй ещё раз.';
-  else { st.textContent = 'Готово: ' + done + ' фото на устройстве.'; toast('Фото загружены'); render(); }
+  return {done, got, total: files.length, fail};
+}
+const photosMissing = () => mediaFiles().filter(f => !PHOTOS[f]).length;
+let PH_AUTO = false;
+async function autoPhotos() {
+  if (PH_AUTO || !ghTok()) return; PH_AUTO = true;
+  try { await PH_INIT; } catch (e) {}
+  if (!photosMissing()) { PH_AUTO = false; return; }
+  try {
+    const r = await fetchMedia(ghTok(), S.settings.mediaRepo || 'forma-ua/forma-media');
+    S.settings.photoAutoFail = r.fail || null; save();
+    if (r.got) { toast(r.got === 1 ? 'Загружено новое фото' : 'Загружены новые фото и видео: ' + r.got); render(); }
+  } catch (e) {} finally { PH_AUTO = false; }
+}
+async function loadPhotos() {
+  const tok = $('#ph-tok').value.trim() || ghTok(), repo = $('#ph-repo').value.trim().replace(/^https:\/\/github.com\//, '');
+  const st = $('#ph-status');
+  if (!tok) { st.textContent = 'Вставь ключ доступа — без него приватный репозиторий не откроется.'; return; }
+  S.settings.mediaRepo = repo; save();
+  st.textContent = 'Скачиваю…'; let r;
+  try { r = await fetchMedia(tok, repo, (d, n) => { st.textContent = `Скачано ${d} из ${n}…`; }); } catch (e) { st.textContent = 'Браузер не дал сохранить фото. Выключи частный режим и попробуй ещё раз.'; return; }
+  const fail = r.fail; if (!fail) S.settings.photoAutoFail = null, save();
+  if (fail) st.textContent = fail === 401 ? 'Ключ не подошёл. Проверь, что скопировала его целиком и он не истёк.' : fail === 404 ? 'GitHub не дал доступ к фото. Если ключ не вставляла — значит, ключу синхронизации не открыт репозиторий forma-media.' : fail === 403 ? 'GitHub отказал в доступе или временно ограничил запросы. Попробуй через несколько минут.' : 'Не удалось скачать — проверь интернет и попробуй ещё раз.';
+  else { st.textContent = 'Готово: ' + r.done + ' фото и видео на устройстве.'; toast('Фото загружены'); render(); }
 }
 async function clearPhotos() {
   Object.values(PHOTOS).forEach(u => URL.revokeObjectURL(u)); PHOTOS = {};
@@ -1672,7 +1690,7 @@ if (location.hash.startsWith('#sync=')) {
 }
 const RETURNING_FROM_GOOGLE = location.hash.includes('access_token=') || location.hash.includes('error=');
 render();
-initPhotos().then(() => { if (Object.keys(PHOTOS).length) render(); });
+const PH_INIT = initPhotos().then(() => { if (Object.keys(PHOTOS).length) render(); });
 if (RETURNING_FROM_GOOGLE) gHandleRedirect(); else if (!S.onboarded) onboarding();
 if (!RETURNING_FROM_GOOGLE && gValid()) setTimeout(() => driveSync(false), 1500);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1717,8 +1735,9 @@ function ghStatus() {
   const k = S.settings.lastPull.split('/')[1] || ''; const m = k.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
   return 'Последние данные от команды: ' + (m ? `${+m[3]} ${MON[+m[2] - 1]}, ${m[4]}:${m[5]}` : k) + '.';
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoPull(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { autoPull(); autoPhotos(); } });
 setTimeout(() => autoPull(), 1200);
+setTimeout(() => autoPhotos(), 2500);
 
 // ---------- потянуть вниз, чтобы обновить ----------
 async function refreshAll() {
