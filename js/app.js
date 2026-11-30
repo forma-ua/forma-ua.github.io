@@ -44,7 +44,7 @@ function load() {
 }
 
 // ================= sample data =================
-const START = {hip_thrust:30,leg_press:50,lat_pulldown:22.5,chest_press:15,seated_row:25,hip_abduction:30,reverse_fly:10,db_curl:4,
+const START = {db_bridge_bench:10,prone_ytw:1,hip_thrust:30,leg_press:50,lat_pulldown:22.5,chest_press:15,seated_row:25,hip_abduction:30,reverse_fly:10,db_curl:4,
   rdl:8,bulgarian:0,leg_curl:15,chinup_grav:35,dips_grav:30,cable_kickback:5,triceps_pushdown:10,pullup_grav:40,hyperext:0,
   hip_adduction:25,pec_deck:15,triceps_machine:15,hammer:4,machine_crunch:15};
 function seed() {
@@ -162,8 +162,8 @@ function keytel(hr, kg, age, sex, min) {
   return Math.max(0, perMin * min);
 }
 const metKcal = (met, kg, min) => met * 3.5 * kg / 200 * min;
-const WARMUP = () => WARM.filter(w => w.ref), COOL = () => WARM.filter(w => !w.ref);
-function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); return {warm: 7, main: Math.round(sets * 2.6), cool: 8, mob: 8, total: 7 + Math.round(sets * 2.6) + 8 + 8}; }
+const WARMUP = () => WARM.filter(w => w.ref), COOL = () => WARM.filter(w => !w.ref && !w.grp), ABS = () => WARM.filter(w => w.grp === 'abs');
+function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); return {warm: 7, main: Math.round(sets * 2.6), cool: 15, mob: 8, total: 7 + Math.round(sets * 2.6) + 15 + 8}; }
 const nSets = sets => Object.values(sets).reduce((a, x) => a + x.length, 0);
 function tonnage(sets) { let t = 0; Object.entries(sets).forEach(([id, arr]) => { const ex = EX[id]; if (ex && ex.kind === 'w') arr.forEach(s => { if (s.done) t += s.w * s.r * (ex.unit ? 2 : 1); }); }); return Math.round(t); }
 
@@ -408,7 +408,7 @@ function vPlan() {
     ${fold('pw', '<h2><em>1</em>Разминка</h2>', '≈ 7 мин · кардио', `<div class="list">${WARMUP().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
     ${fold('pa', '<h2><em>2</em>Активация</h2>', '≈ 4 мин · ' + p.act.length + ' упр.', `<div class="list">${p.act.map(a => itemRow(a.ex, `<b>${a.sets} × </b><small>${a.reps}</small>`, MUSCLES[EX[a.ex].p[0]])).join('')}</div>`, false, 'lfold')}
     ${fold('pm', '<h2><em>3</em>Основная часть</h2>', p.main.length + ' упр. · справа вес', `<div class="list">${main}</div>`, true, 'lfold')}
-    ${fold('pz', '<h2><em>4</em>Заминка</h2>', '≈ 8 мин · ' + COOL().length + ' упр.', `<button class="btn line block" data-act="player" data-src="cool">Сделать по шагам ▶</button><div class="list">${COOL().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
+    ${fold('pz', '<h2><em>4</em>Заминка</h2>', '≈ 15 мин · мобильность + пресс', `<button class="btn line block" data-act="player" data-src="cool">Сделать по шагам ▶</button><div class="list">${COOL().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div><div class="block-h"><h3>Пресс за 10 минут</h3><span class="small muted">3–4 круга без отдыха</span></div><div class="list">${ABS().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
     ${fold('pb', '<h2><em>5</em>Мобильность таза</h2>', '≈ 8 мин · ' + p.mob.length + ' упр.', `<button class="btn line block" data-act="player" data-src="plan-${k}">Сделать по шагам ▶</button><div class="list">${p.mob.map(id => itemRow(id, `<small>${esc(PDFMAP[id].reps || '')}</small>`, esc(PDFMAP[id].sectionTitle))).join('')}</div>`, false, 'lfold')}
     ${fold('pp', '<h2>Как прогрессировать</h2>', 'правила прибавки', `<ul class="clean">${p.progress.map(x => `<li>${x}</li>`).join('')}</ul>
       <p class="small muted">Общее правило: работай с запасом 1–2 повтора. Каждые 6–8 недель — лёгкая неделя: те же веса, вдвое меньше подходов.</p>`)}
@@ -421,7 +421,7 @@ function vPlan() {
 
 // ---------- Библиотека ----------
 function libItems() {
-  const gym = Object.keys(EX).map(id => ({id, cats: EXCATS[id] || [EX[id].cat], kind: 0}));
+  const gym = Object.keys(EX).filter(id => !EX[id].hidden).map(id => ({id, cats: EXCATS[id] || [EX[id].cat], kind: 0}));
   const warm = WARM.filter(w => !w.ref).map(w => ({id: w.id, cats: EXCATS[w.id] || ['warm'], kind: 1}));
   const pdf = PDFX.map(p => ({id: p.id, cats: PDFCATS[p.section] || ['pelvis'], kind: 2}));
   return gym.concat(warm, pdf);
@@ -665,7 +665,7 @@ function forecast(pts, ex) {
 }
 
 // ---------- Расчёты ----------
-const CALC_EX = ['hip_thrust','leg_press','rdl','lat_pulldown','chest_press','seated_row','leg_curl','hip_abduction','cable_kickback','machine_crunch'];
+const CALC_EX = ['hip_thrust','leg_press','rdl','lat_pulldown','chest_press','seated_row','hip_abduction','cable_kickback','machine_crunch'];
 function exOptions(sel) { return CALC_EX.map(id => `<option value="${id}" ${id === sel ? 'selected' : ''}>${EX[id].name}</option>`).join(''); }
 function lastTop(id) { const h = exHistory(id); return h.length ? topSet(h[h.length - 1].sets) : {w: START[id] || 20, r: 10}; }
 function vCalc() {
@@ -793,6 +793,16 @@ function swipeToClose(w) {
 function closeSheet() { const s = $('#sheet'); if (s) s.remove(); document.body.style.overflow = ''; }
 const sheetTop = (title, extra = '') => `<div class="grab"></div><div class="sheet-top"><h2>${title}</h2><div class="row">${extra}<button class="icon-btn" data-act="close" aria-label="Закрыть">✕</button></div></div>`;
 
+function videoBlock(it) {
+  if (!it.video) return '';
+  const u = photo(it.video);
+  return u ? `<div class="vid"><video src="${u}" controls playsinline loop preload="metadata"${it.video === 'rdl_tips.mp4' ? '' : ' muted autoplay'}></video></div>`
+    : `<section class="card flat"><p class="small">У этого упражнения есть видео — оно лежит в приватном репозитории forma-media вместе с фото.</p><button class="btn line sm" data-act="settings">Загрузить фото и видео</button></section>`;
+}
+function variantsBlock(it) {
+  if (!it.variants) return '';
+  return `<section class="card"><h3>Варианты хвата</h3>${it.variants.map(([t, x]) => `<div><b style="font-size:14px">${esc(t)}</b><p class="small muted">${esc(x)}</p></div>`).join('')}${it.variantsNote ? `<p class="small"><b>Главное:</b> ${esc(it.variantsNote)}</p>` : ''}</section>`;
+}
 function exSheet(id) {
   const it = getItem(id); let html = sheetTop(esc(it.name));
   if (it.type === 'pdf') {
@@ -802,8 +812,9 @@ function exSheet(id) {
       <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p><h3>На что обратить внимание</h3><p class="muted">${esc(it.attention)}</p></section>
       <p class="small muted">Из твоего гида «Таз в движении». Боль в пояснице, крестце, паху, колене или запястье — повод остановиться.</p>`;
   } else if (it.type === 'warm') {
-    html += `<span class="tag hot">${it.ref ? 'Разминка' : 'Заминка'} · ${esc(it.dose)}</span>${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
-      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p></section>`;
+    html += `<span class="tag hot" style="align-self:flex-start">${it.ref ? 'Разминка' : it.grp === 'abs' ? 'Заминка · пресс' : 'Заминка'} · ${esc(it.dose)}</span>${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
+      ${videoBlock(it)}
+      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p></section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
   } else {
     const days = Object.entries(PLAN).flatMap(([k, p]) => p.main.filter(m => m[0] === id).map(m => `${p.day.slice(0, 2)} ${k}: ${m[1]} × ${m[2]}–${m[3]}`));
     const sgK = Object.keys(PLAN).find(k => PLAN[k].main.some(m => m[0] === id));
@@ -815,6 +826,7 @@ function exSheet(id) {
       ${sg ? `<section class="note"><b>В следующий раз:</b> ${sg.w != null && (it.kind === 'w' || it.kind === 'a') ? fmtKg(sg.w) + ' ' + unitOf(it) + ' × ' + sg.target + '. ' : ''}${sg.why}</section>` : ''}
       ${h.length >= 2 ? `<section class="card"><h3>${it.kind === 'w' ? 'Расчётный максимум (1ПМ), кг' : it.kind === 'a' ? 'Помощь гравитрона, кг' : 'Лучший подход, повторы'}${sgK ? ' · тренировка ' + sgK : ''}</h3>${lineChart(h.map(x => ({x: x.date, y: it.kind === 'w' ? r1(e1rm(topSet(x.sets).w, topSet(x.sets).r)) : it.kind === 'a' ? x.sets[0].w : Math.max(...x.sets.map(z => z.r))})), {label: 'История'})}
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Дата</th><th>Подходы</th></tr></thead><tbody>${h.slice(-5).reverse().map(x => `<tr><td>${fdate(x.date)} · ${x.day}</td><td>${x.sets.map(s => (it.kind === 'w' || it.kind === 'a' ? fmtKg(s.w) + '×' : '') + s.r).join(', ')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${videoBlock(it)}${it.videoNote ? `<p class="small muted">${esc(it.videoNote)}</p>` : ''}${variantsBlock(it)}
       <section class="card"><h3>Как выполнять</h3><ol class="steps">${it.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
         <h3>Частые ошибки</h3><ul class="clean">${it.err.map(x => `<li class="muted">${esc(x)}</li>`).join('')}</ul></section>
       ${it.tt ? `<a class="ext" href="${it.tt}" target="_blank" rel="noopener">Техника и видео на «Твой тренер»${it.ttNote ? ' (' + it.ttNote + ')' : ''} ↗</a>` : ''}`;
@@ -967,7 +979,7 @@ function renderSession() {
     ${past ? '' : `<section class="card"><h3>Разминка</h3><div>${WARMUP().map(w => chk('warm', w.id, w.dose)).join('')}</div></section>
     <section class="card"><h3>Активация</h3><div>${p.act.map(a => chk('act', a.ex, a.sets + ' × ' + a.reps)).join('')}</div></section>`}
     ${mainHtml}
-    ${past ? '' : `<section class="card"><div class="row between"><h3>Заминка</h3><button class="btn line sm" data-act="player" data-src="cool">По шагам ▶</button></div><div>${COOL().map(w => chk('cool', w.id, w.dose)).join('')}</div></section>`}
+    ${past ? '' : `<section class="card"><div class="row between"><h3>Заминка</h3><button class="btn line sm" data-act="player" data-src="cool">По шагам ▶</button></div><div>${COOL().map(w => chk('cool', w.id, w.dose)).join('')}</div><h3 style="margin-top:8px">Пресс за 10 минут <span class="small muted">· 3–4 круга без отдыха</span></h3><div>${ABS().map(w => chk('cool', w.id, w.dose)).join('')}</div><p class="small muted">Пресс напряжён всё время, опускайся медленно, выдыхай на сокращении. Со временем добавляй вес в скручивания.</p></section>`}
     ${past ? '' : `<section class="card"><div class="row between"><h3>Мобильность таза</h3><button class="btn line sm" data-act="player" data-src="ses">По шагам ▶</button></div><div>${p.mob.map(id => chk('mob', id, PDFMAP[id].reps || '')).join('')}</div></section>`}
     <textarea class="inp snote" data-snote="1" rows="2" placeholder="Заметка к тренировке: самочувствие, что поменять в следующий раз">${esc(SES.note || '')}</textarea>
     <button class="btn day block" data-act="finish">${past ? 'Сохранить' : 'Завершить тренировку'}</button>
@@ -1032,14 +1044,14 @@ function plStep(id, secOverride) {
   const plus = reps.match(/(\d+)\s*с\s*\+\s*(\d+)\s*с/); if (plus) { sets = 2; sec = +plus[1]; }
   const nums = (rest.match(/\d+/g) || []).map(Number); const hi = nums.length ? Math.max(...nums) : 0;
   if (!sec) { if (/сек|\d\s*с(\s|$)/.test(rest)) sec = hi || 30; else { mode = 'reps'; sec = Math.max(30, (hi || 10) * 3); } }
-  const base = {id, name: it ? it.name : '', img: it && it.imgs ? it.imgs[0] : null, label: reps, how: it && it.how};
+  const base = {id, name: it ? it.name : '', img: it && it.imgs ? it.imgs[0] : null, video: it && it.video, label: reps, how: it && it.how};
   if (secOverride) return {...base, sec: secOverride, sets: 1, side: false, mode: 'time', head: 'В спокойном темпе · ' + (secOverride >= 60 ? secOverride / 60 + ' мин' : secOverride + ' сек')};
   return {...base, sec, sets, side, mode, head: mode === 'reps' ? 'Сделай ' + reps.replace(' в видео', '') : 'Держи · ' + reps};
 }
 function plBuild(src) {
   let steps;
   if (src === 'rest') { steps = REST_PLAN.map((id, i) => plStep(id, [60, 120, 120, 120, 120, 120][i])); steps.push({id: null, name: 'Свободное движение под музыку', label: '1 мин', head: 'Двигай тазом как хочется · 1 мин', sec: 60, sets: 1, side: false, mode: 'time'}); }
-  else if (src === 'cool') steps = COOL().map(w => plStep(w.id));
+  else if (src === 'cool') { steps = COOL().map(w => plStep(w.id)); for (let r = 1; r <= 3; r++) ABS().forEach(w => { const st = plStep(w.id); st.name += ' · круг ' + r + '/3'; steps.push(st); }); }
   else { const k = src.startsWith('plan-') ? src.slice(5) : SES ? SES.k : PLANTAB; steps = PLAN[k].mob.map(id => plStep(id)); }
   const seg = [];
   steps.forEach((st, si) => { seg.push({t: 'prep', si, sec: 6});
@@ -1057,7 +1069,7 @@ function plRender() {
   const sub = sg.t === 'work' ? [st.sets > 1 ? 'подход ' + sg.n + ' из ' + st.sets : '', sg.side || '', st.mode === 'reps' ? 'нажми «Готово», когда закончишь' : ''].filter(Boolean).join(' · ') : sg.t === 'prep' ? 'дальше: ' + st.head.toLowerCase() : 'следующий подход';
   openSheet(sheetTop('По шагам', `<span class="tag">${sg.si + 1} из ${PL.steps.length}</span>`) + `
     <div class="pl ${sg.t}">
-      <div class="plimg">${u ? `<img src="${u}" alt="">` : `<div class="thumb pelvis" aria-hidden="true">${PELVIS_ICON}</div>`}</div>
+      <div class="plimg">${st.video && photo(st.video) ? `<video src="${photo(st.video)}" autoplay muted loop playsinline></video>` : u ? `<img src="${u}" alt="">` : `<div class="thumb pelvis" aria-hidden="true">${PELVIS_ICON}</div>`}</div>
       <h2>${esc(st.name)}</h2>
       <div class="plhead">${esc(head)}</div><div class="small muted">${esc(sub)}</div>
       <div class="plt" id="plt">${PL.left}</div>
@@ -1312,11 +1324,11 @@ async function loadPhotos() {
   const st = $('#ph-status');
   if (!tok) { st.textContent = 'Вставь ключ доступа — без него приватный репозиторий не откроется.'; return; }
   S.settings.mediaRepo = repo; save();
-  const files = PDFX.flatMap(p => p.imgs); let done = 0, fail = null;
+  const files = PDFX.flatMap(p => p.imgs).concat([...new Set(Object.values(EX).concat(WARM).map(x => x.video).filter(Boolean))]); let done = 0, fail = null;
   let db; try { db = await idb(); } catch (e) { st.textContent = 'Браузер не дал сохранить фото. Выключи частный режим и попробуй ещё раз.'; return; }
   const get = async fn => {
     if (PHOTOS[fn]) { done++; return; }
-    const r = await fetch(`https://api.github.com/repos/${repo}/contents/img/${fn}`, {headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28'}});
+    const r = await fetch(`https://api.github.com/repos/${repo}/contents/${fn.endsWith('.mp4') ? 'video' : 'img'}/${fn}`, {headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28'}});
     if (!r.ok) { fail = r.status; return; }
     const b = await r.blob();
     await new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(b, fn); tx.oncomplete = res; tx.onerror = res; });
