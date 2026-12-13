@@ -801,6 +801,10 @@ function photosBlock(it) {
   const fx = it.imgs[0].startsWith('fx_');
   return `<div class="photos nat${it.imgs.length === 3 ? ' three' : ''}">${it.imgs.map((f, i) => `<figure><img src="${photo(f)}" alt="${esc(it.name)}: ${esc(caps[i])}" loading="lazy"><figcaption>${esc(caps[i])}</figcaption></figure>`).join('')}</div>${it.imgNote || fx ? `<p class="small muted">${it.imgNote ? esc(it.imgNote) + ' ' : ''}${fx ? 'Фото: Free Exercise DB (общественное достояние).' : ''}</p>` : ''}`;
 }
+function intervalsBlock(it) {
+  if (!it.intervals) return '';
+  return `<section class="card"><h3>Интервальная тренировка</h3><ol class="steps">${it.intervals.map(([l, t, n]) => `<li><b>${esc(l)}</b> — ${esc(t)}${n ? ` <span class="muted">· ${esc(n)}</span>` : ''}</li>`).join('')}</ol>${it.intervalsNote ? `<p class="small">${esc(it.intervalsNote)}</p>` : ''}${it.intervalsSrc ? `<p class="small muted">${esc(it.intervalsSrc)}</p>` : ''}</section>`;
+}
 function videoBlock(it) {
   if (!it.video) return '';
   const u = photo(it.video);
@@ -822,7 +826,7 @@ function exSheet(id) {
   } else if (it.type === 'warm') {
     html += `<span class="tag hot" style="align-self:flex-start">${it.ref ? 'Разминка' : it.grp === 'abs' ? 'Заминка · пресс' : 'Заминка'} · ${esc(it.dose)}</span>${photosBlock(it)}${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
       ${videoBlock(it)}
-      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p></section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
+      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p>${it.ref && EX[it.ref] ? `<button class="btn line sm" data-act="ex" data-id="${it.ref}">Техника и интервалы — «${esc(EX[it.ref].name)}»</button>` : ''}</section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
   } else {
     const days = Object.entries(PLAN).flatMap(([k, p]) => p.main.filter(m => m[0] === id).map(m => `${p.day.slice(0, 2)} ${k}: ${m[1]} × ${m[2]}–${m[3]}`));
     const sgK = Object.keys(PLAN).find(k => PLAN[k].main.some(m => m[0] === id));
@@ -835,7 +839,7 @@ function exSheet(id) {
       ${sg ? `<section class="note"><b>В следующий раз:</b> ${sg.w != null && (it.kind === 'w' || it.kind === 'a') ? fmtKg(sg.w) + ' ' + unitOf(it) + ' × ' + sg.target + '. ' : ''}${sg.why}</section>` : ''}
       ${h.length >= 2 ? `<section class="card"><h3>${it.kind === 'w' ? 'Расчётный максимум (1ПМ), кг' : it.kind === 'a' ? 'Помощь гравитрона, кг' : 'Лучший подход, повторы'}${sgK ? ' · тренировка ' + sgK : ''}</h3>${lineChart(h.map(x => ({x: x.date, y: it.kind === 'w' ? r1(e1rm(topSet(x.sets).w, topSet(x.sets).r)) : it.kind === 'a' ? x.sets[0].w : Math.max(...x.sets.map(z => z.r))})), {label: 'История'})}
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Дата</th><th>Подходы</th></tr></thead><tbody>${h.slice(-5).reverse().map(x => `<tr><td>${fdate(x.date)} · ${x.day}</td><td>${x.sets.map(s => (it.kind === 'w' || it.kind === 'a' ? fmtKg(s.w) + '×' : '') + s.r).join(', ')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      ${videoBlock(it)}${it.videoNote ? `<p class="small muted">${esc(it.videoNote)}</p>` : ''}${variantsBlock(it)}
+      ${videoBlock(it)}${it.videoNote ? `<p class="small muted">${esc(it.videoNote)}</p>` : ''}${variantsBlock(it)}${intervalsBlock(it)}
       <section class="card"><h3>Как выполнять</h3><ol class="steps">${it.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
         <h3>Частые ошибки</h3><ul class="clean">${it.err.map(x => `<li class="muted">${esc(x)}</li>`).join('')}</ul></section>
       ${it.tt ? `<a class="ext" href="${it.tt}" target="_blank" rel="noopener">Техника и видео на «Твой тренер»${it.ttNote ? ' (' + it.ttNote + ')' : ''} ↗</a>` : ''}`;
