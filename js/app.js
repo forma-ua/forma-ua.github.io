@@ -44,7 +44,7 @@ function load() {
 }
 
 // ================= sample data =================
-const START = {db_bridge_bench:10,prone_ytw:1,hip_thrust:30,leg_press:50,lat_pulldown:22.5,chest_press:15,seated_row:25,hip_abduction:30,reverse_fly:10,db_curl:4,
+const START = {db_bridge_bench:10,prone_ytw:1,hip_thrust:30,leg_press:50,goblet_squat:8,stiffleg_dl:6,lat_pulldown:22.5,chest_press:15,seated_row:25,hip_abduction:30,reverse_fly:10,db_curl:4,
   rdl:8,bulgarian:0,leg_curl:15,chinup_grav:35,dips_grav:30,cable_kickback:5,triceps_pushdown:10,pullup_grav:40,hyperext:0,
   hip_adduction:25,pec_deck:15,triceps_machine:15,hammer:4,machine_crunch:15};
 function seed() {
@@ -132,7 +132,7 @@ function suggestRaw(exId, dayKey) {
   const mw = manualW(exId);
   if (mw) return {w: mw.bw ? 0 : mw.w, bw: mw.bw || (ex.kind === 'bw' && !mw.w), target: lo + '–' + hi, dir: 'same', why: mw.bw ? 'Без веса — как ты указала.' : 'Рабочий вес, который ты указала.'};
   let h = exHistory(exId).filter(x => x.day === dayKey); if (!h.length) h = exHistory(exId);
-  if (!h.length) return {w: null, target: lo + '–' + hi, dir: 'new', why: 'Первый раз: подбери вес, чтобы последние 2 повтора давались тяжело, но чисто.'};
+  if (!h.length) return {w: null, target: lo + '–' + hi, dir: 'new', why: ex.kind === 'band' ? 'Первый раз: подбери резинку, чтобы последние 2–3 повтора давались тяжело, но чисто.' : ex.kind === 'bw' ? 'Первый раз: сделай столько чистых повторов, сколько получится в диапазоне.' : 'Первый раз: подбери вес, чтобы последние 2 повтора давались тяжело, но чисто.'};
   const last = h[h.length - 1].sets; const w = last[0].w;
   if (ex.kind === 'bw' || ex.kind === 'band' || ex.kind === 't') {
     const all = last.every(s => s.r >= hi);
@@ -163,7 +163,7 @@ function keytel(hr, kg, age, sex, min) {
 }
 const metKcal = (met, kg, min) => met * 3.5 * kg / 200 * min;
 const WARMUP = () => WARM.filter(w => w.ref), COOL = () => WARM.filter(w => !w.ref && !w.grp), ABS = () => WARM.filter(w => w.grp === 'abs');
-function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); return {warm: 7, main: Math.round(sets * 2.6), cool: 15, mob: 8, total: 7 + Math.round(sets * 2.6) + 15 + 8}; }
+function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); return {warm: 10, main: Math.round(sets * 2.6), cool: 15, mob: 8, total: 10 + Math.round(sets * 2.6) + 15 + 8}; }
 const nSets = sets => Object.values(sets).reduce((a, x) => a + x.length, 0);
 function tonnage(sets) { let t = 0; Object.entries(sets).forEach(([id, arr]) => { const ex = EX[id]; if (ex && ex.kind === 'w') arr.forEach(s => { if (s.done) t += s.w * s.r * (ex.unit ? 2 : 1); }); }); return Math.round(t); }
 
@@ -201,7 +201,7 @@ function thumb(id) {
   const it = getItem(id); if (!it) return '';
   if (it.type === 'pdf') { const u = photo(it.imgs[0]); return u ? `<div class="thumb"><img src="${u}" alt="" loading="lazy"></div>` : `<div class="thumb pelvis" aria-hidden="true">${PELVIS_ICON}</div>`; }
   if (it.imgs && photo(it.imgs[0])) return `<div class="thumb"><img src="${photo(it.imgs[0])}" alt="" loading="lazy"></div>`;
-  if (it.type === 'warm') return `<div class="thumb">${miniMap(it.mus || EX.stepper.p, [])}</div>`;
+  if (it.type === 'warm') return `<div class="thumb">${miniMap(it.mus || EX.elliptical.p, [])}</div>`;
   return `<div class="thumb">${miniMap(it.p, it.s)}</div>`;
 }
 
@@ -406,7 +406,7 @@ function vPlan() {
         if (dn) return `<div class="row between" style="gap:10px;flex-wrap:wrap"><span class="tag good">Сделано · ${dn.date === TODAY_ISO ? 'сегодня' : fdate(dn.date)}</span><button class="btn line sm" data-act="log" data-id="${dn.id}">Посмотреть</button></div>`;
         return `<button class="btn day block" data-act="start" data-k="${k}">Начать тренировку ${k}</button>`; })()}
     </section>
-    ${fold('pw', '<h2><em>1</em>Разминка</h2>', '≈ 7 мин · кардио', `<div class="list">${WARMUP().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
+    ${fold('pw', '<h2><em>1</em>Разминка</h2>', '≈ 10 мин · орбитрек', `<div class="list">${WARMUP().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
     ${fold('pa', '<h2><em>2</em>Активация</h2>', '≈ 4 мин · ' + p.act.length + ' упр.', `<div class="list">${p.act.map(a => itemRow(a.ex, `<b>${a.sets} × </b><small>${a.reps}</small>`, MUSCLES[EX[a.ex].p[0]])).join('')}</div>`, false, 'lfold')}
     ${fold('pm', '<h2><em>3</em>Основная часть</h2>', p.main.length + ' упр. · справа вес', `<div class="list">${main}</div>`, true, 'lfold')}
     ${fold('pz', '<h2><em>4</em>Заминка</h2>', '≈ 15 мин · мобильность + пресс', `<button class="btn line block" data-act="player" data-src="cool">Сделать по шагам ▶</button><div class="list">${COOL().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div><div class="block-h"><h3>Пресс за 10 минут</h3><span class="small muted">3–4 круга без отдыха</span></div><div class="list">${ABS().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
@@ -492,7 +492,7 @@ function vJournal() {
     body = `<div class="list">${S.logs.slice().reverse().map(l => `<button class="item d${l.day}" data-act="log" data-id="${l.id}"><div class="thumb letter">${l.day}</div><div><div class="t">${fdate(l.date)} · ${PLAN[l.day].short}${(l.prs || []).length ? ' <span class="tag pr">' + l.prs.length + ' PR</span>' : ''}</div><div class="s">${Math.round((l.end - l.start) / 60000)} мин · ${l.kcal} ккал · ${esc(l.src || 'forma')}</div></div><div class="r"><b>${nSets(l.sets)}</b><small>подходов</small></div></button>`).join('') || '<p class="item" style="display:block">Тренировок пока нет.</p>'}</div><button class="btn line block" data-act="pastday">+ Добавить прошлую тренировку</button>`;
   } else {
     body = volumeCard() + weightForecastCard() + bodyForecastCard();
-    const key = ['hip_thrust','leg_press','rdl','lat_pulldown'];
+    const key = ['hip_thrust','goblet_squat','rdl','lat_pulldown'];
     const charts = key.map(id => {
       const dk = Object.keys(PLAN).find(k => PLAN[k].main.some(m => m[0] === id));
       const h = exHistory(id).filter(x => x.day === dk && !x.sets.every(z => !z.w)); if (h.length < 2) return '';
@@ -638,7 +638,7 @@ function weightForecastCard() {
   const fmt = (o, v) => o.kind === 'a' && v === 0 ? 'без помощи' : fmtKg(v);
   return fold('wfc', '<h2>Прогноз весов</h2>', 'через 4 · 8 · 12 недель', `
     <p class="small muted">Считаю по твоим весам и диапазону повторов: каждый раз +1 повтор, на верхней границе — прибавка веса, со временем темп замедляется. Когда накопится история, прогноз подстроится под твой реальный темп.</p>
-    ${(() => { const key = ['hip_thrust','leg_press','rdl','lat_pulldown','hip_abduction','cable_kickback'];
+    ${(() => { const key = ['hip_thrust','goblet_squat','rdl','lat_pulldown','hip_abduction','cable_kickback'];
       const ord = rows.slice().sort((x, y) => (key.indexOf(x[0]) + 1 || 99) - (key.indexOf(y[0]) + 1 || 99));
       const row = ([id, o]) => `<div class="fcrow"><div class="row between"><button class="lnk" data-act="ex" data-id="${id}">${esc(EX[id].name)}</button><span class="small muted">${o.unit} · +шаг через ~${o.next} трен.</span></div>
         <div class="fcg"><div><span>сейчас</span><b>${fmt(o, o.now)}</b></div><div><span>4 нед</span><b>${fmt(o, o.w4)}</b></div><div><span>8 нед</span><b>${fmt(o, o.w8)}</b></div><div class="hl"><span>12 нед</span><b>${fmt(o, o.w12)}</b></div></div>
@@ -666,7 +666,7 @@ function forecast(pts, ex) {
 }
 
 // ---------- Расчёты ----------
-const CALC_EX = ['hip_thrust','leg_press','rdl','lat_pulldown','chest_press','seated_row','hip_abduction','cable_kickback','machine_crunch'];
+const CALC_EX = ['hip_thrust','goblet_squat','rdl','lat_pulldown','chest_press','seated_row','hip_abduction','cable_kickback','machine_crunch'];
 function exOptions(sel) { return CALC_EX.map(id => `<option value="${id}" ${id === sel ? 'selected' : ''}>${EX[id].name}</option>`).join(''); }
 function lastTop(id) { const h = exHistory(id); return h.length ? topSet(h[h.length - 1].sets) : {w: START[id] || 20, r: 10}; }
 function vCalc() {
@@ -740,7 +740,7 @@ function calcAll() {
   const age = num('hr-a'), rest = num('hr-r'); const mx = 208 - 0.7 * age, res = mx - rest;
   const z = (a, b) => `${Math.round(rest + res * a)}–${Math.round(rest + res * b)}`;
   $('#hr-out').innerHTML = `<span class="small muted">Зона жиросжигания (60–70% резерва пульса)</span><span class="big">${z(.6, .7)} уд/мин</span>
-    <span class="small">Разминка на степпере: ${z(.4, .5)} · Максимум ≈ ${Math.round(mx)} (Танака; по 220 − возраст: ${220 - age})</span>`;
+    <span class="small">Разминка на орбитреке: ${z(.4, .5)} · Максимум ≈ ${Math.round(mx)} (Танака; по 220 − возраст: ${220 - age})</span>`;
   // energy
   const ew = num('en-w'), em = num('en-m'), eh = num('en-h'), met = +$('#en-i').value;
   const bymet = metKcal(met, ew, em), byhr = eh ? keytel(eh, ew, S.profile.age, S.profile.sex, em) : null;
@@ -826,7 +826,7 @@ function exSheet(id) {
   } else if (it.type === 'warm') {
     html += `<span class="tag hot" style="align-self:flex-start">${it.ref ? 'Разминка' : it.grp === 'abs' ? 'Заминка · пресс' : 'Заминка'} · ${esc(it.dose)}</span>${photosBlock(it)}${it.mus ? `<div class="mapwrap">${bodyMap(it.mus, [])}<div class="legend">${it.mus.map(m => `<span><i class="k" style="background:var(--hot)"></i>${MUSCLES[m]}</span>`).join('')}</div></div>` : ''}
       ${videoBlock(it)}
-      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p>${it.ref && EX[it.ref] ? `<button class="btn line sm" data-act="ex" data-id="${it.ref}">Техника и интервалы — «${esc(EX[it.ref].name)}»</button>` : ''}</section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
+      <section class="card"><h3>Как выполнять</h3><p>${esc(it.how)}</p>${it.ref && EX[it.ref] ? `<button class="btn line sm" data-act="ex" data-id="${it.ref}">${EX[it.ref].intervals ? 'Техника и интервалы' : 'Техника'} — «${esc(EX[it.ref].name)}»</button>` : ''}</section>${it.grp === 'abs' ? '<p class="small muted">Часть «Пресса за 10 минут» в заминке: планка 30 с → касания плеч 30 с → скручивания с весом до отказа → подъём ног 30 с, 3–4 круга без отдыха.</p>' : ''}`;
   } else {
     const days = Object.entries(PLAN).flatMap(([k, p]) => p.main.filter(m => m[0] === id).map(m => `${p.day.slice(0, 2)} ${k}: ${m[1]} × ${m[2]}–${m[3]}`));
     const sgK = Object.keys(PLAN).find(k => PLAN[k].main.some(m => m[0] === id));
@@ -929,7 +929,7 @@ function calendarHtml() {
 
 // ---------- тренировка (сессия) ----------
 let SES = null, TIMER = null, WAKE = null, AC = null, BEEPS = [];
-const HEAVY = ['hip_thrust','leg_press','rdl','lat_pulldown','chest_press','seated_row','bulgarian'];
+const HEAVY = ['hip_thrust','goblet_squat','rdl','lat_pulldown','chest_press','seated_row','bulgarian'];
 function warmupSets(id, w) {
   const ex = EX[id]; w = +w; if (!HEAVY.includes(id) || !w || ex.kind !== 'w') return [];
   const st = ex.step, sch = w >= st * 6 ? [[0.5, 10], [0.7, 5], [0.85, 2]] : [[0.5, 8], [0.75, 4]];
@@ -1622,7 +1622,7 @@ document.addEventListener('click', e => {
   else if (a === 'settings') settingsSheet();
   else if (a === 'srpe' && SES) { const s = SES.sets[b.dataset.id][+b.dataset.i]; const v = +b.dataset.v; s.e = s.e === v ? 0 : v; saveSes(); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === s.e)); }
   else if (a === 'done') { const s = SES.sets[b.dataset.id][+b.dataset.i]; s.done = !s.done; b.setAttribute('aria-pressed', s.done); const sr = $(`#sr-${b.dataset.id}-${b.dataset.i}`); if (sr) sr.hidden = !s.done; saveSes();
-    if (s.done) { if (!s.r) { const inp = $(`#s-${b.dataset.id}-${b.dataset.i}-r`); s.r = inp.placeholder; inp.value = s.r; } startTimer(['hip_thrust','leg_press','rdl','bulgarian'].includes(b.dataset.id) ? 120 : 90); } }
+    if (s.done) { if (!s.r) { const inp = $(`#s-${b.dataset.id}-${b.dataset.i}-r`); s.r = inp.placeholder; inp.value = s.r; } startTimer(['hip_thrust','goblet_squat','rdl','bulgarian'].includes(b.dataset.id) ? 120 : 90); } }
   else if (a === 'tstop') { clearInterval(TIMER); stopBeeps(); $('#timer').hidden = true; }
   else if (a === 'swap') { const id0 = b.dataset.id; const alt = PLAN[SES.k].main.find(m => m[0] === id0)[5].alt; SES.swap[id0] = SES.swap[id0] ? null : alt; saveSes(); renderSession(); }
   else if (a === 'finish') finishSession();
