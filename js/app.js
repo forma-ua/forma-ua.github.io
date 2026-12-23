@@ -163,7 +163,14 @@ function keytel(hr, kg, age, sex, min) {
 }
 const metKcal = (met, kg, min) => met * 3.5 * kg / 200 * min;
 const WARMUP = () => WARM.filter(w => w.ref), COOL = () => WARM.filter(w => !w.ref && !w.grp), ABS = () => WARM.filter(w => w.grp === 'abs');
-function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); return {warm: 10, main: Math.round(sets * 2.6), cool: 15, mob: 8, total: 10 + Math.round(sets * 2.6) + 15 + 8}; }
+function shortHow(it) {
+  if (!it) return '';
+  if (it.short) return it.short;
+  let h = Array.isArray(it.how) ? it.how[0] : (it.how || ''); h = String(h).trim();
+  const m = h.match(/^(.{20,170}?[.!?])(\s|$)/); if (m) h = m[1]; else if (h.length > 170) h = h.slice(0, 167).replace(/\s+\S*$/, '') + '…';
+  return h;
+}
+function sessionMinutes(k) { const p = PLAN[k]; const sets = p.main.reduce((a, m) => a + m[1], 0) + p.act.reduce((a, x) => a + x.sets, 0); const mob = Math.round(p.mob.length * 1.5); return {warm: 10, main: Math.round(sets * 2.6), cool: 15, mob, total: 10 + Math.round(sets * 2.6) + 15 + mob}; }
 const nSets = sets => Object.values(sets).reduce((a, x) => a + x.length, 0);
 function tonnage(sets) { let t = 0; Object.entries(sets).forEach(([id, arr]) => { const ex = EX[id]; if (ex && ex.kind === 'w') arr.forEach(s => { if (s.done) t += s.w * s.r * (ex.unit ? 2 : 1); }); }); return Math.round(t); }
 
@@ -407,10 +414,10 @@ function vPlan() {
         return `<button class="btn day block" data-act="start" data-k="${k}">Начать тренировку ${k}</button>`; })()}
     </section>
     ${fold('pw', '<h2><em>1</em>Разминка</h2>', '≈ 10 мин · орбитрек', `<div class="list">${WARMUP().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
-    ${fold('pa', '<h2><em>2</em>Активация</h2>', '≈ 4 мин · ' + p.act.length + ' упр.', `<div class="list">${p.act.map(a => itemRow(a.ex, `<b>${a.sets} × </b><small>${a.reps}</small>`, MUSCLES[EX[a.ex].p[0]])).join('')}</div>`, false, 'lfold')}
+    ${fold('pa', '<h2><em>2</em>Активация</h2>', '≈ ' + Math.round(p.act.reduce((s, x) => s + x.sets, 0) * 2) + ' мин · ' + p.act.length + ' упр.', `<div class="list">${p.act.map(a => itemRow(a.ex, `<b>${a.sets} × </b><small>${a.reps}</small>`, MUSCLES[EX[a.ex].p[0]])).join('')}</div>`, false, 'lfold')}
     ${fold('pm', '<h2><em>3</em>Основная часть</h2>', p.main.length + ' упр. · справа вес', `<div class="list">${main}</div>`, true, 'lfold')}
     ${fold('pz', '<h2><em>4</em>Заминка</h2>', '≈ 15 мин · мобильность + пресс', `<button class="btn line block" data-act="player" data-src="cool">Сделать по шагам ▶</button><div class="list">${COOL().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div><div class="block-h"><h3>Пресс за 10 минут</h3><span class="small muted">3–4 круга без отдыха</span></div><div class="list">${ABS().map(w => itemRow(w.id, `<b>${w.dose}</b>`, '')).join('')}</div>`, false, 'lfold')}
-    ${fold('pb', '<h2><em>5</em>Мобильность таза</h2>', '≈ 8 мин · ' + p.mob.length + ' упр.', `<button class="btn line block" data-act="player" data-src="plan-${k}">Сделать по шагам ▶</button><div class="list">${p.mob.map(id => itemRow(id, `<small>${esc(PDFMAP[id].reps || '')}</small>`, esc(PDFMAP[id].sectionTitle))).join('')}</div>`, false, 'lfold')}
+    ${fold('pb', '<h2><em>5</em>Мобильность таза</h2>', '≈ ' + Math.round(p.mob.length * 1.5) + ' мин · ' + p.mob.length + ' упр.', `<button class="btn line block" data-act="player" data-src="plan-${k}">Сделать по шагам ▶</button><div class="list">${p.mob.map(id => itemRow(id, `<small>${esc(PDFMAP[id].reps || '')}</small>`, esc(PDFMAP[id].sectionTitle))).join('')}</div>`, false, 'lfold')}
     ${fold('pp', '<h2>Как прогрессировать</h2>', 'правила прибавки', `<ul class="clean">${p.progress.map(x => `<li>${x}</li>`).join('')}</ul>
       <p class="small muted">Общее правило: работай с запасом 1–2 повтора. Каждые 6–8 недель — лёгкая неделя: те же веса, вдвое меньше подходов.</p>`)}
     ${fold('pf', '<h2>На что рассчитывать</h2>', 'и прогноз весов', `<ul class="clean">${p.forecast.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -984,7 +991,7 @@ function renderSession() {
     </section>`;
   }).join('');
   SES.cool = SES.cool || {};
-  const chk = (grp, id, dose) => `<label class="chk"><input type="checkbox" data-chk="${grp}|${id}" ${SES[grp][id] ? 'checked' : ''}><span>${esc(getItem(id).name)}</span><span class="small muted">${esc(dose)}</span></label>`;
+  const chk = (grp, id, dose) => { const it = getItem(id), h = shortHow(it); return `<label class="chk"><input type="checkbox" data-chk="${grp}|${id}" ${SES[grp][id] ? 'checked' : ''}><span>${esc(it.name)}${h ? `<small class="chd">${esc(h)} <button class="lnk" type="button" data-act="ex" data-id="${id}">подробнее</button></small>` : ''}</span><span class="small muted">${esc(dose)}</span></label>`; };
   const title = past ? `${SES.editId ? 'Правка' : 'Тренировка'} <em>${k}</em>` : `Тренировка <em>${k}</em>`;
   openSheet(sheetTop(title, past ? `<span class="tag day">${fdate(SES.date)}</span>` : `<span class="tag day" id="sesmin">${el} мин</span>`) + `
     <p class="small muted">${p.title}. ${past ? (SES.editId ? 'Поправь веса и повторы и нажми «Сохранить».' : 'Тренировка задним числом: впиши, что делала, и отметь подходы галочкой.') : 'Веса подставлены по прошлой тренировке, экран не погаснет до конца.'}</p>
@@ -1698,7 +1705,7 @@ const PH_INIT = initPhotos().then(() => { if (Object.keys(PHOTOS).length) render
 if (RETURNING_FROM_GOOGLE) gHandleRedirect(); else if (!S.onboarded) onboarding();
 if (!RETURNING_FROM_GOOGLE && gValid()) setTimeout(() => driveSync(false), 1500);
 // автообновление: если на сайте новая версия — тихо перезагрузиться (тренировка сохранена в localStorage)
-const APP_V = 'forma-v29'; let UPD_T = 0;
+const APP_V = 'forma-v30'; let UPD_T = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - UPD_T < 60000) return; UPD_T = Date.now();
   try { const t = await fetch('sw.js?t=' + Date.now(), {cache: 'no-store'}).then(r => r.text()); const v = (t.match(/forma-v\d+/) || [])[0];
