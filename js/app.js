@@ -1697,6 +1697,19 @@ render();
 const PH_INIT = initPhotos().then(() => { if (Object.keys(PHOTOS).length) render(); });
 if (RETURNING_FROM_GOOGLE) gHandleRedirect(); else if (!S.onboarded) onboarding();
 if (!RETURNING_FROM_GOOGLE && gValid()) setTimeout(() => driveSync(false), 1500);
+// автообновление: если на сайте новая версия — тихо перезагрузиться (тренировка сохранена в localStorage)
+const APP_V = 'forma-v29'; let UPD_T = 0;
+async function checkUpdate() {
+  if (location.protocol !== 'https:' || Date.now() - UPD_T < 60000) return; UPD_T = Date.now();
+  try { const t = await fetch('sw.js?t=' + Date.now(), {cache: 'no-store'}).then(r => r.text()); const v = (t.match(/forma-v\d+/) || [])[0];
+    const num = s => +String(s).replace(/\D/g, '');
+    if (v && num(v) > num(APP_V)) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) return;
+      let tried = ''; try { tried = sessionStorage.getItem('forma.upd') || ''; } catch (e) {}
+      if (tried === v) return; try { sessionStorage.setItem('forma.upd', v); } catch (e) {}
+      if (SES) saveSes(); location.reload(); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 4000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded && !SES) { reloaded = true; location.reload(); } });
